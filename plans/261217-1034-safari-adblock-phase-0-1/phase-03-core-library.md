@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Phase 3: Lõi Rust (crate core)"
-status: todo
+status: done
 priority: P1
 effort: "3d"
 dependencies: [2]

@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Phase 4: cli, benchmark, cổng thoát giai đoạn 1"
-status: todo
+status: done
 priority: P1
 effort: "2d"
 dependencies: [3]
@@ -54,13 +54,13 @@ safari-adblock convert --input lists/easylist.txt --input lists/easyprivacy.txt 
 
 ## Cổng thoát giai đoạn 1
 
-- [ ] `cargo test --workspace --all-features -- --include-ignored` xanh, gồm golden JSON, badfilter, `#@#`, `$important`, đầu vào độc hại.
-- [ ] cli đổi xong EasyList + EasyPrivacy đúng snapshot trong `lists/SHA256SUMS`, exit 0.
-- [ ] Mọi `blocker-*.json` ≤ `--max-rules` và WebKit-compilable (`ValidateRules.swift` exit 0).
-- [ ] `skipped.json` có `kind` cho từng luật bỏ qua; `converted_filters + skipped == filters`.
-- [ ] Hai lần chạy cho cùng byte; lần chạy lỗi không làm hỏng đầu ra cũ.
-- [ ] `docs/metrics-phase-1.md` đủ: thời gian đổi, số luật, bộ nhớ đỉnh, thời gian biên dịch.
-- [ ] `cargo deny check` và `gitleaks git` sạch.
+- [x] `cargo test --workspace --all-features -- --include-ignored` xanh, gồm golden JSON, badfilter, `#@#`, `$important`, đầu vào độc hại.
+- [x] cli đổi xong EasyList + EasyPrivacy đúng snapshot trong `lists/SHA256SUMS`, exit 0.
+- [x] Mọi `blocker-*.json` ≤ `--max-rules` và WebKit-compilable (`ValidateRules.swift` exit 0).
+- [x] `skipped.json` có `kind` cho từng luật bỏ qua; `converted_filters + skipped == filters`.
+- [x] Hai lần chạy cho cùng byte; lần chạy lỗi không làm hỏng đầu ra cũ.
+- [x] `docs/metrics-phase-1.md` đủ: thời gian đổi, số luật, bộ nhớ đỉnh, thời gian biên dịch.
+- [x] `cargo deny check` và `gitleaks git` sạch.
 
 ## Risks
 

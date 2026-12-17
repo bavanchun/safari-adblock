@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Phase 1: Setup máy và repo"
-status: todo
+status: done
 priority: P1
 effort: "0.75d"
 dependencies: []

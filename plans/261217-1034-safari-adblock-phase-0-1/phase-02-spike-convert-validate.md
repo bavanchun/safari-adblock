@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Phase 2: Spike đổi 100 luật + kiểm bằng WebKit"
-status: todo
+status: done
 priority: P1
 effort: "1d"
 dependencies: [1]

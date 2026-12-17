@@ -1,7 +1,7 @@
 ---
 title: "Safari Adblock (Rust): giai đoạn 0 và 1"
 description: "Setup repo, thử đổi 100 luật bằng adblock-rust, rồi làm lõi Rust + cli đổi trọn EasyList/EasyPrivacy sang luật Safari, chia nhỏ, báo luật bỏ qua, có test và số đo."
-status: pending
+status: done
 priority: P1
 effort: 7d
 branch: feature/phase-0-setup, feature/phase-1-core
@@ -35,10 +35,10 @@ Scope: HOLD. Không làm FFI, app Swift, nhiều content blocker trong Xcode, t�
 
 | # | Phase | Giai đoạn | Nhánh | Status |
 |---|-------|-----------|-------|--------|
-| 1 | [Setup máy và repo](./phase-01-start.md) | 0 | feature/phase-0-setup | Pending |
-| 2 | [Spike đổi 100 luật + kiểm bằng WebKit](./phase-02-spike-convert-validate.md) | 0 | feature/phase-0-setup | Pending |
-| 3 | [Lõi Rust (crate core)](./phase-03-core-library.md) | 1 | feature/phase-1-core | Pending |
-| 4 | [cli, benchmark, cổng thoát giai đoạn 1](./phase-04-cli-benchmark-exit-gate.md) | 1 | feature/phase-1-core | Pending |
+| 1 | [Setup máy và repo](./phase-01-start.md) | 0 | feature/phase-0-setup | Done |
+| 2 | [Spike đổi 100 luật + kiểm bằng WebKit](./phase-02-spike-convert-validate.md) | 0 | feature/phase-0-setup | Done |
+| 3 | [Lõi Rust (crate core)](./phase-03-core-library.md) | 1 | feature/phase-1-core | Done |
+| 4 | [cli, benchmark, cổng thoát giai đoạn 1](./phase-04-cli-benchmark-exit-gate.md) | 1 | feature/phase-1-core | Done |
 
 Phụ thuộc: 1 → 2 → 3 → 4, tuần tự. Phase 2 đóng giai đoạn 0 (merge main + journal); phase 4 đóng giai đoạn 1.
 
