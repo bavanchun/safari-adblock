@@ -36,6 +36,12 @@ pub fn default_convert_options() -> ConvertOptions {
     ConvertOptions::default()
 }
 
+/// Version of this library, from the workspace `Cargo.toml`.
+#[cfg_attr(feature = "uniffi", uniffi::export)]
+pub fn core_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
 /// Converts the given lists into Safari content blocker JSON documents.
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn convert(
@@ -119,4 +125,13 @@ pub fn convert(
         skipped: converted.skipped,
         stats,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn core_version_is_the_package_version() {
+        assert_eq!(super::core_version(), env!("CARGO_PKG_VERSION"));
+        assert!(!super::core_version().is_empty());
+    }
 }

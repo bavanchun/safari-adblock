@@ -3,6 +3,11 @@ all-features = true
 
 [advisories]
 version = 2
+ignore = [
+  # Unmaintained, no vulnerability. Reached only through askama's proc macro inside the
+  # uniffi-bindgen build tool; it is not linked into the shipped library.
+  { id = "RUSTSEC-2026-0374", reason = "build-time proc-macro dependency of uniffi_bindgen" },
+]
 
 [licenses]
 version = 2

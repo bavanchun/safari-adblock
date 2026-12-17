@@ -1,0 +1,4 @@
+[crates.safari_adblock_core.bindings.swift]
+module_name = "SafariAdblockCore"
+ffi_module_name = "SafariAdblockCoreFFI"
+ffi_module_filename = "SafariAdblockCoreFFI"
