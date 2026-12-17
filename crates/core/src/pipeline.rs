@@ -111,14 +111,6 @@ pub(crate) fn run(sources: &[ListSource]) -> Result<Converted, CoreError> {
                 ));
                 continue;
             }
-            ParsedLine::Network(_) if has_regex_domain(line.text) => {
-                out.skipped.push(skipped(
-                    &line,
-                    SkipReasonKind::RegexDomainUnsupported,
-                    String::new(),
-                ));
-                continue;
-            }
             ParsedLine::Network(f) => (true, f.is_important() && !f.is_exception()),
             ParsedLine::Cosmetic(f) if f.mask.contains(CosmeticFilterMask::UNHIDE) => {
                 out.skipped.push(skipped(
@@ -150,18 +142,16 @@ pub(crate) fn run(sources: &[ListSource]) -> Result<Converted, CoreError> {
                 }
             };
 
-        // The library drops hostnames that fail IDNA conversion. A filter limited to sites
-        // that lost all of them would otherwise apply everywhere.
+        // The library silently drops site entries it cannot express (regular expressions,
+        // `example.*` entities, names that fail IDNA conversion) and keeps the rest. A filter
+        // limited to some sites that lost all of them would apply on every site instead.
         let rules: Vec<_> = rules.into_iter().collect();
-        let site_specific = !is_network && !line.text.split('#').next().unwrap_or("").is_empty();
-        if site_specific
-            && rules
-                .iter()
-                .any(|r| r.trigger.if_domain.is_none() && r.trigger.unless_domain.is_none())
+        if declares_included_site(line.text, is_network)
+            && rules.iter().any(|r| r.trigger.if_domain.is_none())
         {
             out.skipped.push(skipped(
                 &line,
-                SkipReasonKind::CosmeticDomainsInvalid,
+                SkipReasonKind::SiteListInvalid,
                 String::new(),
             ));
             continue;
@@ -183,17 +173,27 @@ pub(crate) fn run(sources: &[ListSource]) -> Result<Converted, CoreError> {
     Ok(out)
 }
 
-/// True when a `$domain=` entry is a regular expression. The library drops such entries and
-/// keeps the others, which can leave only exclusions and widen the rule to every other site.
-fn has_regex_domain(text: &str) -> bool {
-    let Some((_, options)) = text.rsplit_once('$') else {
-        return false;
+/// True when the filter limits itself to some sites: a non-negated entry in the network
+/// `domain=` option (found the way the library's converter finds it: the first `domain=`
+/// after the first `$`, up to the next comma), or before `#` in an element hiding filter.
+fn declares_included_site(text: &str, is_network: bool) -> bool {
+    let sites = if is_network {
+        let Some((_, options)) = text.split_once('$') else {
+            return false;
+        };
+        let Some(start) = options.find("domain=") else {
+            return false;
+        };
+        let value = &options[start + "domain=".len()..];
+        value.split(',').next().unwrap_or("")
+    } else {
+        text.split('#').next().unwrap_or("")
     };
-    options
-        .split(',')
-        .filter_map(|o| o.strip_prefix("domain="))
-        .flat_map(|v| v.split('|'))
-        .any(|d| d.trim_start_matches('~').starts_with('/'))
+    let separator = if is_network { '|' } else { ',' };
+    sites
+        .split(separator)
+        .map(str::trim)
+        .any(|site| !site.is_empty() && !site.starts_with('~'))
 }
 
 fn skipped(line: &Origin<'_>, kind: SkipReasonKind, detail: String) -> SkippedRule {
@@ -227,14 +227,30 @@ fn panic_message(payload: &Box<dyn std::any::Any + Send>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{has_regex_domain, truncate};
+    use super::{declares_included_site, truncate};
 
     #[test]
-    fn regex_domain_entries_are_detected() {
-        assert!(has_regex_domain("||z.test^$domain=/re/|~b.test"));
-        assert!(has_regex_domain("||z.test^$script,domain=a.test|~/re/"));
-        assert!(!has_regex_domain("||z.test^$domain=a.test|~b.test"));
-        assert!(!has_regex_domain("/ads/banner"));
+    fn included_sites_are_detected() {
+        assert!(declares_included_site(
+            "||z.test^$domain=/re/|~b.test",
+            true
+        ));
+        assert!(declares_included_site(
+            "||z.test^$~domain=/re/|~b.test",
+            true
+        ));
+        assert!(declares_included_site(
+            "||z.test^$script,domain=a.test",
+            true
+        ));
+        assert!(!declares_included_site(
+            "||z.test^$domain=~a.test|~b.test",
+            true
+        ));
+        assert!(!declares_included_site("/ads/banner", true));
+        assert!(declares_included_site("xn--zz.com,~ok.com##.p", false));
+        assert!(!declares_included_site("~ok.com##.p", false));
+        assert!(!declares_included_site("##.p", false));
     }
 
     #[test]

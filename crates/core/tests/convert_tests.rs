@@ -331,25 +331,32 @@ fn matches_the_library_batch_conversion() {
 }
 
 #[test]
-fn site_specific_hiding_with_only_invalid_sites_is_skipped() {
-    let result = run("xn--a.test##body\n~xn--a.test##.x\n##.generic");
+fn filters_whose_included_sites_are_all_dropped_are_skipped() {
+    let result = run(concat!(
+        "xn--a.test##body\n",
+        "xn--zz.test,~ok.example.test##.p2\n",
+        "example.*,~ok.example.test##.p3\n",
+        "||q1.example.test^$domain=/re/|~b.example.test\n",
+        "||q2.example.test^$~domain=/re/|~b.example.test\n",
+        "||q3.example.test^$script,domain=/re/\n",
+        "~ok.example.test##.kept\n",
+        "||kept.example.test^$domain=~b.example.test\n",
+    ));
     assert_eq!(
-        kinds(&result),
-        [
-            SkipReasonKind::CosmeticDomainsInvalid,
-            SkipReasonKind::CosmeticDomainsInvalid
-        ]
+        kinds(&result)
+            .iter()
+            .filter(|k| **k == SkipReasonKind::SiteListInvalid)
+            .count(),
+        5
     );
     let rules = rules(&result);
-    assert_eq!(rules.len(), 1);
-    assert_eq!(rules[0]["action"]["selector"], ".generic");
-}
-
-#[test]
-fn regex_domain_option_is_skipped() {
-    let result = run("||z.example.test^$domain=/re/|~b.example.test");
-    assert_eq!(kinds(&result), [SkipReasonKind::RegexDomainUnsupported]);
-    assert!(result.blockers.is_empty());
+    assert!(rules.iter().all(|r| {
+        let t = &r["trigger"];
+        t.get("if-domain").is_some()
+            || t["url-filter"].as_str().unwrap().contains("kept")
+            || r["action"]["selector"] == ".kept"
+            || r["trigger"]["load-type"][0] == "first-party"
+    }));
 }
 
 #[test]

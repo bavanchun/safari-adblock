@@ -46,11 +46,10 @@ pub enum SkipReasonKind {
     /// An element hiding exception (`#@#`). The library would turn it into a hide rule for
     /// every other site, so it is skipped.
     CosmeticExceptionUnsupported,
-    /// An element hiding filter for given sites whose site names are all invalid; converted,
-    /// it would apply on every site.
-    CosmeticDomainsInvalid,
-    /// A `$domain=` entry written as a regular expression, which Safari cannot express.
-    RegexDomainUnsupported,
+    /// A filter limited to some sites, none of which Safari can express (regular
+    /// expressions, `example.*` entities, invalid names); converted, it would apply on
+    /// every site.
+    SiteListInvalid,
     /// The adblock library panicked on this line.
     ConverterPanic,
     NeedsDebugMode,
