@@ -52,15 +52,18 @@ swift scripts/ValidateRules.swift out/current/blocker-*.json   # compile with We
 
 `out/current/` holds `blocker-NN.json` (Safari content blocker rules, at most `--max-rules`
 each), `skipped.json` (every filter not converted, with source, line and reason),
-`report.json` (counts) and `manifest.json` (sha256 of each file). The directory is replaced
-as a whole only after a successful run.
+`report.json` (counts) and `manifest.json` (sha256 of each file). A run writes to a staging
+directory and exchanges it with `current/` in one atomic rename, so readers see either the
+old or the new set and a failed run leaves the old set in place. Runs on the same `--out`
+wait for each other (`--out/.lock`), and a run cleans up after an earlier one that was
+killed. An input that converts to nothing is an error, not an empty output.
 
 ## Tests and benchmarks
 
 ```sh
 cargo test --workspace --all-features
 cargo test -p safari-adblock-core --release -- --ignored   # full lists; needs lists/
-cargo bench -p safari-adblock-core                          # needs lists/
+cargo bench -p safari-adblock-core   # needs lists/; panics rather than skip when missing
 UPDATE_GOLDEN=1 cargo test -p safari-adblock-core --test golden_tests   # after an intended output change
 ```
 

@@ -13,6 +13,8 @@ and update this page; numbers from another snapshot are not comparable.
 | EasyList | fetched 2026-12-17, sha256 `9bf96d281e90086d56eb36663bf34afd20ac7ee53d2b6a5616ed51ebcedb3530` |
 | EasyPrivacy | fetched 2026-12-17, sha256 `5da492603035047431304564fd92d88d26e894e358db037a68f90d709fb3f9f4` |
 
+Two runs on the same input produce byte-identical files.
+
 Command:
 
 ```sh
@@ -33,8 +35,8 @@ target/release/safari-adblock convert \
 | Exception rules (`ignore-previous-rules`, repeated in every blocker) | 1,411 |
 | `$important` rules (after the exceptions in every blocker) | 4 |
 | Blockers at the default limit of 150,000 | 1 (135,572 rules, 14 MB) |
-| Wall time, median of 5 runs after 1 warm-up | 0.17 s |
-| Peak resident memory, median of 5 runs | 97.1 MB |
+| Wall time, median of 5 runs after 1 warm-up | 0.18 s |
+| Peak resident memory, median of 5 runs | 97.4 MB |
 | criterion `full_lists` (convert only, no I/O) | 130.7 ms [130.3, 131.1] |
 
 Skipped filters by reason (`skipped.json` lists each one with source, line and kind):
@@ -54,7 +56,7 @@ Skipped filters by reason (`skipped.json` lists each one with source, line and k
 | `rule_contains_non_ascii` | 10 | |
 | `network_csp_unsupported` | 4 | |
 | `bad_filter`, `disabled_by_bad_filter` | 1 each | one EasyPrivacy `$badfilter` pair |
-| `cosmetic_domains_invalid`, `regex_domain_unsupported` | 0 | guards against filters that would otherwise apply on every site |
+| `site_list_invalid` | 0 | guard: a filter limited to sites Safari cannot express would otherwise apply on every site |
 
 ## WebKit compile time
 
@@ -63,7 +65,7 @@ rule list store:
 
 | Output | Rules | Compile time, median of 3 |
 |---|---|---|
-| Default limit, 1 blocker | 135,572 | 2.41 s (2.53, 2.41, 2.39) |
+| Default limit, 1 blocker | 135,572 | 2.54 s (2.45, 2.54, 2.71) |
 | `--max-rules 70000`, blocker 1 | 70,000 | 1.18 s (one run) |
 | `--max-rules 70000`, blocker 2 | 66,988 | 1.47 s (one run) |
 

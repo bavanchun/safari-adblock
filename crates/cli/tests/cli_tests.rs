@@ -31,6 +31,11 @@ fn read_json(path: &Path) -> Value {
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }
 
+fn sorted(mut v: Vec<String>) -> Vec<String> {
+    v.sort();
+    v
+}
+
 fn entry_names(dir: &Path) -> Vec<String> {
     std::fs::read_dir(dir)
         .unwrap()
@@ -102,8 +107,8 @@ fn writes_blockers_reports_and_a_matching_manifest() {
         assert_eq!(entry["sha256"], hex);
     }
     assert_eq!(
-        entry_names(&out),
-        ["current"],
+        sorted(entry_names(&out)),
+        [".lock", "current"],
         "no staging or previous directory left behind"
     );
     std::fs::remove_dir_all(&out).unwrap();
@@ -132,8 +137,8 @@ fn a_failed_run_keeps_the_previous_output() {
     assert!(String::from_utf8_lossy(&run.stderr).contains("limit is 2"));
     assert_eq!(files(&out.join("current")), before);
     assert_eq!(
-        entry_names(&out),
-        ["current"],
+        sorted(entry_names(&out)),
+        [".lock", "current"],
         "no staging directory left behind"
     );
     std::fs::remove_dir_all(&out).unwrap();
@@ -149,4 +154,120 @@ fn a_missing_input_fails_without_output() {
         .unwrap();
     assert!(!run.status.success());
     assert!(!out.exists());
+}
+
+#[test]
+fn success_keeps_stderr_clean_even_when_the_library_panics_on_a_line() {
+    let out = temp_dir("stderr");
+    let run = convert(&out, &[]);
+    assert!(run.status.success());
+    assert_eq!(String::from_utf8_lossy(&run.stderr), "");
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
+#[test]
+fn leftovers_from_a_killed_run_are_recovered_and_removed() {
+    let out = temp_dir("recover");
+    assert!(convert(&out, &[]).status.success());
+    let before = files(&out.join("current"));
+
+    // Killed between the two renames of the old scheme: current missing, previous left.
+    std::fs::rename(out.join("current"), out.join(".previous-1")).unwrap();
+    std::fs::create_dir(out.join(".staging-1")).unwrap();
+    std::fs::write(out.join(".staging-1/partial.json"), "[").unwrap();
+
+    let run = convert(&out, &[]);
+    assert!(run.status.success());
+    assert!(String::from_utf8_lossy(&run.stderr).contains("restored"));
+    assert_eq!(files(&out.join("current")), before);
+    assert_eq!(sorted(entry_names(&out)), [".lock", "current"]);
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
+#[test]
+fn a_current_that_is_not_a_directory_is_left_alone() {
+    let out = temp_dir("current-file");
+    std::fs::create_dir_all(&out).unwrap();
+    std::fs::write(out.join("current"), "keep").unwrap();
+    let run = convert(&out, &[]);
+    assert!(!run.status.success());
+    assert!(String::from_utf8_lossy(&run.stderr).contains("is not a directory"));
+    assert_eq!(
+        std::fs::read_to_string(out.join("current")).unwrap(),
+        "keep"
+    );
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
+#[test]
+fn out_that_is_a_file_is_rejected() {
+    let out = temp_dir("out-file");
+    std::fs::write(&out, "x").unwrap();
+    let run = convert(&out, &[]);
+    assert!(!run.status.success());
+    assert!(String::from_utf8_lossy(&run.stderr).contains("is not a directory"));
+    std::fs::remove_file(&out).unwrap();
+}
+
+#[test]
+fn max_rules_above_the_safari_limit_is_a_usage_error() {
+    let out = temp_dir("max");
+    let run = convert(&out, &["--max-rules", "150001"]);
+    assert_eq!(run.status.code(), Some(2));
+    assert!(!out.exists());
+}
+
+#[test]
+fn input_with_no_filters_keeps_the_previous_output() {
+    let out = temp_dir("empty");
+    assert!(convert(&out, &[]).status.success());
+    let before = files(&out.join("current"));
+    let empty = out.with_extension("txt");
+    std::fs::write(&empty, "[Adblock Plus 2.0]\n! only comments\n").unwrap();
+    let run = Command::new(env!("CARGO_BIN_EXE_safari-adblock"))
+        .arg("convert")
+        .arg("--input")
+        .arg(&empty)
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(!run.status.success());
+    assert!(String::from_utf8_lossy(&run.stderr).contains("no filter converted"));
+    assert_eq!(files(&out.join("current")), before);
+    std::fs::remove_file(&empty).unwrap();
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
+#[test]
+fn concurrent_runs_on_one_output_all_succeed() {
+    let out = temp_dir("concurrent");
+    let children: Vec<_> = (0..6)
+        .map(|_| {
+            Command::new(env!("CARGO_BIN_EXE_safari-adblock"))
+                .arg("convert")
+                .arg("--input")
+                .arg(fixture())
+                .arg("--out")
+                .arg(&out)
+                .stderr(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    for child in children {
+        let o = child.wait_with_output().unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    }
+    assert_eq!(sorted(entry_names(&out)), [".lock", "current"]);
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
+#[test]
+fn duplicate_source_names_are_rejected() {
+    let out = temp_dir("dup");
+    let run = convert(&out, &["--input", fixture().to_str().unwrap()]);
+    assert!(!run.status.success());
+    assert!(String::from_utf8_lossy(&run.stderr).contains("two inputs are named"));
 }
