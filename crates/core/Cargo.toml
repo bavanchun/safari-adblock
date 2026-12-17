@@ -19,3 +19,8 @@ uniffi = ["dep:uniffi"]
 
 [dev-dependencies]
 serde_json.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "convert_bench"
+harness = false
