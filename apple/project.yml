@@ -1,0 +1,84 @@
+name: SafariAdblock
+options:
+  bundleIdPrefix: io.github.bavanchun
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Local.xcconfig
+  Release: Local.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+    # The xcframework is a static library; a macOS 14 slice builds for both architectures.
+    ARCHS: "$(ARCHS_STANDARD)"
+packages:
+  SafariAdblockKit:
+    path: Kit
+targets:
+  SafariAdblock:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.bavanchun.safariadblock
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/SafariAdblock.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - target: ContentBlocker1
+        embed: true
+      - package: SafariAdblockKit
+        product: SafariAdblockKit
+      - package: SafariAdblockKit
+        product: SafariAdblockShared
+  ContentBlocker1:
+    type: app-extension
+    platform: macOS
+    sources:
+      - ContentBlocker1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.bavanchun.safariadblock.ContentBlocker1
+        INFOPLIST_FILE: ContentBlocker1/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ContentBlocker1/ContentBlocker1.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+    dependencies:
+      - package: SafariAdblockKit
+        product: SafariAdblockShared
+  AppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - AppTests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.bavanchun.safariadblock.AppTests
+    dependencies:
+      - target: SafariAdblock
+      - package: SafariAdblockKit
+        product: SafariAdblockShared
+schemes:
+  SafariAdblock:
+    build:
+      targets:
+        SafariAdblock: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - AppTests
+        - package: SafariAdblockKit/SafariAdblockKitTests
+    profile:
+      config: Release
+    archive:
+      config: Release
