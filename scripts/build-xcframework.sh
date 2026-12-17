@@ -17,7 +17,8 @@ for target in "${targets[@]}"; do
   cargo build -p safari-adblock-ffi --release --target "$target"
 done
 
-rm -rf build apple/Generated
+# Remove only this script's own outputs; build/evidence and xcodebuild products must survive.
+rm -rf build/universal build/headers build/SafariAdblockCore.xcframework apple/Generated
 mkdir -p build/universal build/headers apple/Generated
 
 # The metadata that UniFFI reads is identical in both slices; the arm64 dylib is enough.

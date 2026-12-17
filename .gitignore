@@ -21,3 +21,6 @@ DerivedData/
 /build/
 /apple/Generated/
 .build/
+/apple/Local.xcconfig
+/apple/*.xcodeproj/
+/testpages/results/
