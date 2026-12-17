@@ -1,0 +1,18 @@
+[Adblock Plus 2.0]
+! Golden fixture: covers each output group. Changing it requires regenerating golden/.
+||ads.example.test^
+||multi.example.test^$script,image,stylesheet,font
+||tracker.example.test^$important
+@@||tracker.example.test^
+@@||cdn.example.test^$script
+example.test##.ad
+~quiet.example.test##.noisy-ad
+||例え.jp^
+||dup.example.test^$image,script
+||dup.example.test^$script,image
+||gone.example.test^
+||gone.example.test^$badfilter
+site.example.test#@#.ad
+||r.example.test^$redirect=noopjs
+example.test##+js(set-constant, x, true)
+example.test$$script

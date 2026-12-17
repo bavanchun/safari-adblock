@@ -1,0 +1,44 @@
+[
+  {
+    "source": "golden",
+    "line": 13,
+    "text": "||gone.example.test^",
+    "kind": "disabled_by_bad_filter",
+    "detail": ""
+  },
+  {
+    "source": "golden",
+    "line": 14,
+    "text": "||gone.example.test^$badfilter",
+    "kind": "bad_filter",
+    "detail": ""
+  },
+  {
+    "source": "golden",
+    "line": 15,
+    "text": "site.example.test#@#.ad",
+    "kind": "cosmetic_exception_unsupported",
+    "detail": ""
+  },
+  {
+    "source": "golden",
+    "line": 16,
+    "text": "||r.example.test^$redirect=noopjs",
+    "kind": "network_redirect_unsupported",
+    "detail": "NetworkRedirectUnsupported"
+  },
+  {
+    "source": "golden",
+    "line": 17,
+    "text": "example.test##+js(set-constant, x, true)",
+    "kind": "scriptlet_injections_unsupported",
+    "detail": "ScriptletInjectionsNotSupported"
+  },
+  {
+    "source": "golden",
+    "line": 18,
+    "text": "example.test$$script",
+    "kind": "parse_error",
+    "detail": "unsupported"
+  }
+]

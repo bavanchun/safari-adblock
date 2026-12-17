@@ -1,0 +1,41 @@
+{
+  "input_lines": 18,
+  "filters": 16,
+  "converted_filters": 10,
+  "skipped": 6,
+  "output_rules": 10,
+  "duplicates_removed": 1,
+  "blockers": 2,
+  "rules_per_blocker": [
+    8,
+    6
+  ],
+  "exception_rules": 2,
+  "important_rules": 1,
+  "skipped_by_reason": [
+    {
+      "kind": "parse_error",
+      "count": 1
+    },
+    {
+      "kind": "bad_filter",
+      "count": 1
+    },
+    {
+      "kind": "disabled_by_bad_filter",
+      "count": 1
+    },
+    {
+      "kind": "cosmetic_exception_unsupported",
+      "count": 1
+    },
+    {
+      "kind": "network_redirect_unsupported",
+      "count": 1
+    },
+    {
+      "kind": "scriptlet_injections_unsupported",
+      "count": 1
+    }
+  ]
+}

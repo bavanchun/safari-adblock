@@ -1,1 +1,90 @@
-//! Converts adblock filter lists into Safari content blocker JSON.
+//! Converts adblock filter lists (EasyList syntax) into Safari content blocker JSON.
+//!
+//! Each filter is converted on its own with adblock-rust. Every blocker holds a slice of the
+//! block and hide rules followed by all exception rules, all `$important` rules and the
+//! first-party document exception, so exceptions and important rules behave the same in
+//! every blocker. Rules are serialized canonically, so the same input yields the same bytes.
+
+mod canonical;
+mod chunk;
+mod classify;
+mod dedupe;
+mod error;
+mod pipeline;
+mod reason;
+mod types;
+
+use std::collections::BTreeMap;
+
+pub use error::CoreError;
+pub use types::{
+    ConversionResult, ConversionStats, ConvertOptions, ListSource, ReasonCount,
+    SAFARI_MAX_RULES_PER_BLOCKER, SkipReasonKind, SkippedRule,
+};
+
+#[cfg(feature = "uniffi")]
+uniffi::setup_scaffolding!();
+
+/// Converts the given lists into Safari content blocker JSON documents.
+#[cfg_attr(feature = "uniffi", uniffi::export)]
+pub fn convert(
+    sources: Vec<ListSource>,
+    options: ConvertOptions,
+) -> Result<ConversionResult, CoreError> {
+    let converted = pipeline::run(&sources)?;
+
+    let (regular, removed_regular) = dedupe::dedupe(converted.regular);
+    let (exceptions, removed_exceptions) = dedupe::dedupe(converted.exceptions);
+    let (important, removed_important) = dedupe::dedupe(converted.important);
+    let trailer = if converted.any_network_converted {
+        vec![canonical::canonical_json(
+            &adblock::content_blocking::ignore_previous_fp_documents(),
+        )?]
+    } else {
+        Vec::new()
+    };
+
+    let groups = chunk::Groups {
+        regular,
+        exceptions,
+        important,
+        trailer,
+    };
+    let chunks = chunk::chunk(&groups, options.max_rules_per_blocker)?;
+    let rules_per_blocker = chunks.iter().map(|rules| rules.len() as u32).collect();
+    let blockers: Vec<String> = chunks
+        .iter()
+        .map(|rules| format!("[{}]", rules.join(",")))
+        .collect();
+
+    let mut by_reason: BTreeMap<SkipReasonKind, u32> = BTreeMap::new();
+    for s in &converted.skipped {
+        *by_reason.entry(s.kind).or_default() += 1;
+    }
+
+    let stats = ConversionStats {
+        input_lines: converted.input_lines,
+        filters: converted.filters,
+        converted_filters: converted.converted_filters,
+        skipped: converted.skipped.len() as u32,
+        output_rules: (groups.regular.len()
+            + groups.exceptions.len()
+            + groups.important.len()
+            + groups.trailer.len()) as u32,
+        duplicates_removed: removed_regular + removed_exceptions + removed_important,
+        blockers: blockers.len() as u32,
+        rules_per_blocker,
+        exception_rules: groups.exceptions.len() as u32,
+        important_rules: groups.important.len() as u32,
+        skipped_by_reason: by_reason
+            .into_iter()
+            .map(|(kind, count)| ReasonCount { kind, count })
+            .collect(),
+    };
+
+    Ok(ConversionResult {
+        blockers,
+        skipped: converted.skipped,
+        stats,
+    })
+}

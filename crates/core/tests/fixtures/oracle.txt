@@ -1,0 +1,17 @@
+[Adblock Plus 2.0]
+! Hand-written filters the library's batch conversion handles; used as a test oracle.
+||ads.example.test^
+||banner.example.test^$script,image,stylesheet
+||popup.example.test^$popup
+||thirdparty.example.test^$third-party
+||doc.example.test^$document,script
+/ads/banner*.gif
+|https://exact.example.test/path|
+@@||cdn.example.test^$script
+@@||allowed.example.test^
+##.generic-ad
+##div[id^="ad-"]
+news.example.test##.sidebar-ad
+~quiet.example.test##.noisy-ad
+||redirect.example.test^$redirect=noopjs
+example.test##+js(set-constant, x, true)
