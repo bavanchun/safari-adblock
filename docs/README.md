@@ -135,12 +135,15 @@ in the group container, reloads the extension, prints the status as JSON on stdo
 | Exit | Meaning |
 |------|---------|
 | 0 | Rules updated and the extension reloaded (`"result": "ok"`) |
-| 1 | Failed; the previous rules are untouched or restored (`failure.stage`: `fetch`, `convert`, `validate`, `store` or `reload`) |
+| 1 | Failed (`failure.stage`). `setup`, `fetch`, `convert`, `validate`, `busy`, `store`: the previous rules are untouched. `reload`: they were restored. `rollback`: the reload failed and restoring failed too, the rules may be inconsistent and the backup is kept in `work/backup-*` of the container |
 | 2 | Bad arguments |
 | 3 | Rules updated, but the extension is missing or not enabled in Safari (`"result": "extension_not_enabled"`); they load once it is enabled |
 
-`validate` means WebKit rejected the generated JSON; `reload` means Safari knows the extension
-but could not load it. `activeBytes` in the status shows the size of each served file, since the
+`setup` means the App Group container could not be opened (signing or entitlement); `validate`
+means WebKit rejected the generated JSON; `busy` means another update holds the lock
+(`work/update.lock`, an `flock` that anything rewriting `base/` or `active/` takes; a second
+update fails at once instead of waiting); `reload` means Safari knows the extension but could not
+load it. `activeBytes` in the status shows the size of each served file, since the
 shell cannot read `~/Library/Group Containers`. A lists download that fails a check (no
 `[Adblock Plus` header, fewer lines than `scripts/fetch-lists.sh` requires, HTTP error,
 timeout, over 20 MB) stops the run before anything is written.
@@ -155,7 +158,7 @@ a single rule for a URL that cannot occur: `^https?://safari-adblock\.invalid/` 
 
 ```sh
 python3 -I scripts/pick-test-targets.py        # only to refresh testpages/targets.json
-python3 -I testpages/serve.py                  # http://127.0.0.1:8765, stop with Ctrl-C
+python3 -I testpages/serve.py [PORT]           # http://127.0.0.1:8765 by default, stop with Ctrl-C
 open -a Safari "http://127.0.0.1:8765/blocking.html?label=on"
 ```
 
@@ -163,7 +166,7 @@ open -a Safari "http://127.0.0.1:8765/blocking.html?label=on"
 (each reachable over TLS when picked) and creates 20 elements whose class or id matches a
 generic hide rule. A blocked fetch rejects, a visible element keeps `display` other than
 `none`. The page shows the counts and POSTs them to the server, which writes
-`testpages/results/<time>-<label>.json` (not committed). Run it once with the extension on
+`testpages/results/<time>-<n>-<label>.json` (not committed; it accepts only a JSON object sent as `application/json`). Run it once with the extension on
 (`?label=on`: expect at least 95% of both blocked) and once with it off (`?label=control`:
 expect close to 0%). Two canary hosts that are on no list set `networkOk`; a run with
 `networkOk: false` says nothing. `targets.json` holds only hostnames and selectors;
