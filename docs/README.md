@@ -9,9 +9,13 @@ extensions come in later stages.
 
 - `crates/core`: converts filter lists into Safari content blocker rules.
 - `crates/cli`: command line front end (`safari-adblock`).
+- `crates/ffi`: static and dynamic library that exposes the core to Swift through UniFFI.
+- `crates/uniffi-bindgen`: generates the Swift bindings (`cargo run -p uniffi-bindgen`).
 - `scripts/fetch-lists.sh`: downloads the filter lists into `lists/` (not committed).
+- `scripts/build-xcframework.sh`: builds the XCFramework and Swift bindings (`build/`, `apple/Generated/`; not committed).
+- `apple/CoreSmoke/`: Swift package that tests the core through the XCFramework.
 - `scripts/ValidateRules.swift`: compiles rule JSON with WebKit's content rule list compiler.
-- `apple/`: Xcode project (later stage).
+- `apple/`: Swift packages and, in later stages, the Xcode project.
 - `plans/`: implementation plans per stage.
 
 ## Requirements
@@ -57,6 +61,26 @@ directory and exchanges it with `current/` in one atomic rename, so readers see 
 old or the new set and a failed run leaves the old set in place. Runs on the same `--out`
 wait for each other (`--out/.lock`), and a run cleans up after an earlier one that was
 killed. An input that converts to nothing is an error, not an empty output.
+
+## Swift / XCFramework
+
+```sh
+scripts/build-xcframework.sh                 # needs both Rust targets and Xcode
+cd apple/CoreSmoke && swift test             # smoke test of the Swift API
+```
+
+The script builds `safari-adblock-ffi` in release mode for `aarch64-apple-darwin` and
+`x86_64-apple-darwin` (deployment target macOS 14.0), joins the static libraries with
+`lipo` and writes `build/SafariAdblockCore.xcframework`. It also generates the Swift
+bindings (`SafariAdblockCore.swift`) into `apple/Generated/`, which the `CoreSmoke` package
+links to. Both directories are build products and stay out of git; rerun the script after any
+change to the core API.
+
+The smoke test compares the Swift output byte for byte with `crates/core/tests/golden/`,
+checks the stats, the default options, the `InvalidMaxRules` error and `coreVersion()`, and
+converts the pinned lists in `lists/` when they match `lists/SHA256SUMS` (skipped otherwise).
+A Swift `throw` carries the Rust `CoreError`. The core must stay on `panic = "unwind"`: UniFFI
+turns a Rust panic into an error only with unwinding.
 
 ## Tests and benchmarks
 
