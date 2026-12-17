@@ -56,7 +56,8 @@ public struct UpdateStatus: Codable, Equatable, Sendable {
     }
 
     public struct Failure: Codable, Equatable, Sendable {
-        /// fetch, convert, validate, store, reload
+        /// setup, fetch, convert, validate, busy, store, reload or rollback (reload failed and the
+        /// previous rules could not be put back; the backup is kept)
         public var stage: String
         public var message: String
         public init(stage: String, message: String) {

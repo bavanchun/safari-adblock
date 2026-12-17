@@ -50,4 +50,37 @@ final class BlockerStoreTests: XCTestCase {
         XCTAssertEqual(read(group.baseFile(1)), "old")
         XCTAssertEqual(read(group.activeFile(1)), "old")
     }
+
+    func testFailedCommitRemovesStagedAndBackupDirectories() throws {
+        let group = try makeTemporaryGroup()
+        let store = BlockerStore(group: group)
+        // The staged directory lacks blocker-1.json, so publishing fails after base/ was swapped.
+        let staged = group.workDirectory.appendingPathComponent("staging-x", isDirectory: true)
+        try FileManager.default.createDirectory(at: staged, withIntermediateDirectories: true)
+        store.discard(try store.commit(staged: try stage(group, content: "old"), blockerCount: 1))
+
+        XCTAssertThrowsError(try store.commit(staged: staged, blockerCount: 1))
+        XCTAssertEqual(read(group.baseFile(1)), "old")
+        XCTAssertEqual(read(group.activeFile(1)), "old")
+        let names = try FileManager.default.contentsOfDirectory(atPath: group.workDirectory.path)
+        XCTAssertFalse(names.contains { $0.hasPrefix("backup-") || $0 == "staging-x" })
+    }
+
+    func testSweepStagingRemovesOnlyStaleStagingDirectories() throws {
+        let group = try makeTemporaryGroup()
+        let fm = FileManager.default
+        for name in ["staging-a", "staging-b", "keep-me"] {
+            try fm.createDirectory(at: group.workDirectory.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        BlockerStore(group: group).sweepStaging()
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: group.workDirectory.path), ["keep-me"])
+    }
+
+    func testUpdateLockIsExclusiveAndReleasable() throws {
+        let group = try makeTemporaryGroup()
+        let first = try UpdateLock.acquire(in: group)
+        XCTAssertThrowsError(try UpdateLock.acquire(in: group)) { XCTAssertEqual($0 as? UpdateLockError, .busy) }
+        first.release()
+        XCTAssertNoThrow(try UpdateLock.acquire(in: group).release())
+    }
 }

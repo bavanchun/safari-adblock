@@ -85,18 +85,30 @@ public struct UpdateService: Sendable {
 
         // 3. Compile with WebKit so a bad rule file is reported as such, not as a reload error.
         for (index, json) in output.blockers.enumerated() {
-            let v = await validator.validate(json: json, blocker: index + 1)
+            // Padding blockers hold the one-rule placeholder, which has no entry in the stats.
+            let count = index < output.stats.rulesPerBlocker.count ? Int(output.stats.rulesPerBlocker[index]) : 1
+            let v = await validator.validate(json: json, blocker: index + 1, rules: count)
             status.validation.append(v)
         }
         if let bad = status.validation.first(where: { $0.error != nil }) {
             return fail("validate", ValidationFailure(blocker: bad.blocker, message: bad.error ?? ""))
         }
 
-        // 4. Store.
+        // 4. Store. Everything that rewrites base/ or active/ runs under the update lock.
+        let lock: UpdateLock
+        do {
+            lock = try UpdateLock.acquire(in: group)
+        } catch UpdateLockError.busy {
+            return fail("busy", UpdateLockError.busy)
+        } catch {
+            return fail("store", error)
+        }
+        defer { lock.release() }
+
         let store = BlockerStore(group: group)
+        store.sweepStaging()
         let rollback: BlockerStore.Rollback
         do {
-            try cacheLists(fetched)
             let staged = try RulesPipeline.stage(output, in: group)
             rollback = try store.commit(staged: staged, blockerCount: configuration.blockerCount)
         } catch {
@@ -109,24 +121,35 @@ public struct UpdateService: Sendable {
         // the new rules stay and load when the extension is enabled. Any other failure undoes
         // the commit and reloads the previous rules.
         for n in 1...configuration.blockerCount {
-            let id = BlockerIdentity.extensionIdentifier(appBundleIdentifier: configuration.appBundleIdentifier, blocker: n)
-            status.reload.append(await reloader.reload(identifier: id))
+            status.reload.append(await reloader.reload(identifier: extensionIdentifier(n)))
         }
         if let failed = status.reload.first(where: { $0.outcome == .failed }) {
-            try? store.rollback(rollback)
-            for n in 1...configuration.blockerCount {
-                let id = BlockerIdentity.extensionIdentifier(appBundleIdentifier: configuration.appBundleIdentifier, blocker: n)
-                _ = await reloader.reload(identifier: id)
+            do {
+                try store.rollback(rollback)
+            } catch {
+                // The backup stays on disk so the previous rules can be recovered by hand.
+                status.activeBytes = activeSizes()
+                return fail("rollback", RollbackFailure(
+                    reload: failed.message ?? failed.identifier, rollback: "\(error)", backup: rollback.backup.lastPathComponent))
             }
-            store.discardBackup()
+            for n in 1...configuration.blockerCount {
+                _ = await reloader.reload(identifier: extensionIdentifier(n))
+            }
+            store.discard(rollback)
             status.activeBytes = activeSizes()
             return fail("reload", ReloadFailure(identifier: failed.identifier, message: failed.message ?? ""))
         }
-        store.discardBackup()
+        store.discard(rollback)
+        // Cached only after the rules are committed, so a failed update leaves lists/ as it was.
+        do { try cacheLists(fetched) } catch { /* the cache is an optimisation; rules are already live */ }
 
         status.result = status.reload.contains { $0.outcome == .extensionNotFound || $0.outcome == .notEnabled } ? .extensionNotEnabled : .ok
         status.finishedAt = Date()
         return status
+    }
+
+    private func extensionIdentifier(_ n: Int) -> String {
+        BlockerIdentity.extensionIdentifier(appBundleIdentifier: configuration.appBundleIdentifier, blocker: n)
     }
 
     private func activeSizes() -> [Int] {
@@ -155,4 +178,14 @@ struct ReloadFailure: Error, CustomStringConvertible {
     let identifier: String
     let message: String
     var description: String { "reload of \(identifier) failed, previous rules restored: \(message)" }
+}
+
+struct RollbackFailure: Error, CustomStringConvertible {
+    let reload: String
+    let rollback: String
+    let backup: String
+    var description: String {
+        "reload failed (\(reload)) and the previous rules could not be restored (\(rollback)); "
+            + "the backup is kept in work/\(backup)"
+    }
 }

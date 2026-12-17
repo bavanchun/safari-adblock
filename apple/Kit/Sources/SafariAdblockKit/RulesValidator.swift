@@ -3,15 +3,15 @@ import SafariAdblockShared
 import WebKit
 
 public protocol RulesValidating: Sendable {
+    /// `rules` is the rule count already known from conversion; it is only echoed back.
     /// Compiles the JSON with WebKit's content rule list compiler, the one Safari uses.
-    func validate(json: String, blocker: Int) async -> UpdateStatus.Validation
+    func validate(json: String, blocker: Int, rules: Int) async -> UpdateStatus.Validation
 }
 
 public struct WebKitRulesValidator: RulesValidating {
     public init() {}
 
-    public func validate(json: String, blocker: Int) async -> UpdateStatus.Validation {
-        let rules = (try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [Any])?.count ?? 0
+    public func validate(json: String, blocker: Int, rules: Int) async -> UpdateStatus.Validation {
         let start = Date()
         let error = await compile(json)
         return UpdateStatus.Validation(
