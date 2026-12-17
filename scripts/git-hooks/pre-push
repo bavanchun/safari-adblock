@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Blocks a push when gitleaks finds a secret in the commits being pushed.
+set -euo pipefail
+zero=0000000000000000000000000000000000000000
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [[ "$local_sha" == "$zero" ]] && continue
+  if [[ "$remote_sha" == "$zero" ]]; then
+    range="$local_sha"
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  gitleaks git --redact --no-banner --log-opts="$range"
+done

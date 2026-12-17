@@ -1,0 +1,17 @@
+safari-adblock
+Copyright (c) 2026 VChun
+Licensed under MIT OR Apache-2.0 (see LICENSE-MIT and LICENSE-APACHE).
+
+Third-party components
+----------------------
+
+adblock-rust (crate `adblock`, https://github.com/brave/adblock-rust)
+  Licensed under the Mozilla Public License 2.0. Used unmodified as a
+  dependency from crates.io; no source of the library is vendored or
+  changed in this repository.
+
+EasyList and EasyPrivacy (https://easylist.to)
+  Dual licensed under GPLv3 and Creative Commons Attribution-ShareAlike 3.0.
+  The lists are NOT redistributed in this repository. scripts/fetch-lists.sh
+  downloads them at run time; lists/SHA256SUMS only records the hashes of
+  the snapshot used for tests and measurements.

@@ -1,0 +1,15 @@
+[package]
+name = "safari-adblock-cli"
+description = "Command line front end for safari-adblock-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "safari-adblock"
+path = "src/main.rs"
+
+[dependencies]
+safari-adblock-core.workspace = true

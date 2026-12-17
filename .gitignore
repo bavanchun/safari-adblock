@@ -1,0 +1,12 @@
+/target
+/out
+/lists/*
+!/lists/.gitkeep
+!/lists/SHA256SUMS
+.env
+.env.*
+.claude/
+.run/
+.DS_Store
+/plans/reports/
+/plans/journals/
