@@ -11,6 +11,7 @@ final class AppModel {
     private(set) var setupError: String?
 
     private let startupCommand: UpdateCommand?
+    private var didStart = false
 
     init(startupCommand: UpdateCommand?) {
         self.startupCommand = startupCommand
@@ -28,16 +29,24 @@ final class AppModel {
         return UpdateService(group: group, configuration: configuration)
     }
 
+    /// Runs the `--update-now` update once per launch; opening more windows does not repeat it.
     func start() async {
-        if startupCommand != nil { await update() }
+        guard !didStart else { return }
+        didStart = true
+        if let startupCommand { await update(using: startupCommand) }
     }
 
+    /// The "Update now" button: default options, not the command-line `--max-rules`.
     func update() async {
+        await update(using: nil)
+    }
+
+    private func update(using command: UpdateCommand?) async {
         guard !isUpdating else { return }
         isUpdating = true
         defer { isUpdating = false }
         do {
-            status = try await Self.makeService(startupCommand).run()
+            status = try await Self.makeService(command).run()
             setupError = nil
         } catch {
             setupError = "\(error)"

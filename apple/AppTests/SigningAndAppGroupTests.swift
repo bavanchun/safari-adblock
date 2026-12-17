@@ -1,3 +1,4 @@
+import SafariAdblockKit
 import SafariAdblockShared
 import XCTest
 
@@ -24,4 +25,24 @@ final class SigningAndAppGroupTests: XCTestCase {
             extensionBundle.bundleIdentifier,
             BlockerIdentity.extensionIdentifier(appBundleIdentifier: try XCTUnwrap(Bundle.main.bundleIdentifier), blocker: 1))
     }
+
+    /// WebKit only initialises inside a running app, so the compiler check lives here.
+    func testWebKitAcceptsPlaceholderAndRejectsMalformedRules() async throws {
+        let validator = WebKitRulesValidator()
+        let ok = await validator.validate(json: Placeholder.rules, blocker: 1, rules: 1)
+        XCTAssertNil(ok.error, "WebKit rejected the placeholder rule")
+
+        let malformed = try String(
+            contentsOf: Self.repoRoot.appendingPathComponent("scripts/validator-fixtures/malformed.json"), encoding: .utf8)
+        let bad = await validator.validate(json: malformed, blocker: 1, rules: 0)
+        XCTAssertNotNil(bad.error, "WebKit accepted malformed rules")
+
+        let empty = await validator.validate(json: "[]", blocker: 1, rules: 0)
+        XCTAssertNotNil(empty.error, "an empty rule list must stay invalid, which is why the placeholder exists")
+    }
+
+    private static let repoRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()  // AppTests
+        .deletingLastPathComponent()  // apple
+        .deletingLastPathComponent()  // repo root
 }

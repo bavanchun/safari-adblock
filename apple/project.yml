@@ -65,6 +65,8 @@ targets:
     dependencies:
       - target: SafariAdblock
       - package: SafariAdblockKit
+        product: SafariAdblockKit
+      - package: SafariAdblockKit
         product: SafariAdblockShared
 schemes:
   SafariAdblock:
