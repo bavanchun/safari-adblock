@@ -1,0 +1,18 @@
+[Adblock Plus 2.0]
+! Hand-written edge cases for the conversion spike. Not copied from EasyList.
+||ads.example.test^
+||banner.example.test^$script,image,stylesheet,font
+||disabled.example.test^
+||disabled.example.test^$badfilter
+##.generic-ad
+site.example.test#@#.generic-ad
+news.example.test##.sidebar-ad
+||tracker.example.test^$important
+@@||tracker.example.test^
+@@||cdn.example.test^$script
+||bad-domain.example.test^$domain=xn--a.test|a￿.test
+||例え.jp^
+||redirect.example.test^$redirect=noopjs
+example.test##+js(set-constant, x, true)
+example.test##div:has-text(Sponsored)
+example.test$$script

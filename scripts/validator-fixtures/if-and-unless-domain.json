@@ -1,0 +1,1 @@
+[{"trigger":{"url-filter":"ads","if-domain":["*a.test"],"unless-domain":["*b.test"]},"action":{"type":"block"}}]

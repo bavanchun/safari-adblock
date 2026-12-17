@@ -13,3 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 safari-adblock-core.workspace = true
+
+[dev-dependencies]
+adblock.workspace = true
+serde_json.workspace = true
