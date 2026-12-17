@@ -111,6 +111,14 @@ pub(crate) fn run(sources: &[ListSource]) -> Result<Converted, CoreError> {
                 ));
                 continue;
             }
+            ParsedLine::Network(_) if has_regex_domain(line.text) => {
+                out.skipped.push(skipped(
+                    &line,
+                    SkipReasonKind::RegexDomainUnsupported,
+                    String::new(),
+                ));
+                continue;
+            }
             ParsedLine::Network(f) => (true, f.is_important() && !f.is_exception()),
             ParsedLine::Cosmetic(f) if f.mask.contains(CosmeticFilterMask::UNHIDE) => {
                 out.skipped.push(skipped(
@@ -142,6 +150,23 @@ pub(crate) fn run(sources: &[ListSource]) -> Result<Converted, CoreError> {
                 }
             };
 
+        // The library drops hostnames that fail IDNA conversion. A filter limited to sites
+        // that lost all of them would otherwise apply everywhere.
+        let rules: Vec<_> = rules.into_iter().collect();
+        let site_specific = !is_network && !line.text.split('#').next().unwrap_or("").is_empty();
+        if site_specific
+            && rules
+                .iter()
+                .any(|r| r.trigger.if_domain.is_none() && r.trigger.unless_domain.is_none())
+        {
+            out.skipped.push(skipped(
+                &line,
+                SkipReasonKind::CosmeticDomainsInvalid,
+                String::new(),
+            ));
+            continue;
+        }
+
         out.converted_filters += 1;
         out.any_network_converted |= is_network;
         for rule in rules {
@@ -156,6 +181,19 @@ pub(crate) fn run(sources: &[ListSource]) -> Result<Converted, CoreError> {
         }
     }
     Ok(out)
+}
+
+/// True when a `$domain=` entry is a regular expression. The library drops such entries and
+/// keeps the others, which can leave only exclusions and widen the rule to every other site.
+fn has_regex_domain(text: &str) -> bool {
+    let Some((_, options)) = text.rsplit_once('$') else {
+        return false;
+    };
+    options
+        .split(',')
+        .filter_map(|o| o.strip_prefix("domain="))
+        .flat_map(|v| v.split('|'))
+        .any(|d| d.trim_start_matches('~').starts_with('/'))
 }
 
 fn skipped(line: &Origin<'_>, kind: SkipReasonKind, detail: String) -> SkippedRule {
@@ -189,7 +227,15 @@ fn panic_message(payload: &Box<dyn std::any::Any + Send>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::truncate;
+    use super::{has_regex_domain, truncate};
+
+    #[test]
+    fn regex_domain_entries_are_detected() {
+        assert!(has_regex_domain("||z.test^$domain=/re/|~b.test"));
+        assert!(has_regex_domain("||z.test^$script,domain=a.test|~/re/"));
+        assert!(!has_regex_domain("||z.test^$domain=a.test|~b.test"));
+        assert!(!has_regex_domain("/ads/banner"));
+    }
 
     #[test]
     fn truncate_respects_char_boundaries() {

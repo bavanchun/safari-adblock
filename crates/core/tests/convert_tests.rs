@@ -1,5 +1,6 @@
 use safari_adblock_core::{
-    ConversionResult, ConvertOptions, CoreError, ListSource, SkipReasonKind, convert,
+    ConversionResult, ConvertOptions, CoreError, ListSource, SAFARI_MAX_RULES_PER_BLOCKER,
+    SkipReasonKind, convert,
 };
 use serde_json::Value;
 
@@ -280,6 +281,23 @@ fn matches_the_library_batch_conversion() {
     let result = run(&text);
     assert_eq!(result.stats.converted_filters as usize, used.len());
 
+    // Safari applies ignore-previous-rules only to earlier rules, so order matters: every
+    // block or hide rule first, then the exceptions, then the first-party trailer.
+    let ours_in_order = rules(&result);
+    let first_exception = ours_in_order
+        .iter()
+        .position(|r| action_type(r) == "ignore-previous-rules")
+        .unwrap();
+    assert!(
+        ours_in_order[first_exception..]
+            .iter()
+            .all(|r| action_type(r) == "ignore-previous-rules")
+    );
+    assert_eq!(
+        ours_in_order.last().unwrap()["trigger"]["load-type"][0],
+        "first-party"
+    );
+
     // Mirror the two intended differences: sorted resource types, and `*` on element
     // hiding domains so they cover subdomains.
     let canonical = |v: &mut Value| {
@@ -310,4 +328,52 @@ fn matches_the_library_batch_conversion() {
     theirs.sort();
     theirs.dedup();
     assert_eq!(ours, theirs);
+}
+
+#[test]
+fn site_specific_hiding_with_only_invalid_sites_is_skipped() {
+    let result = run("xn--a.test##body\n~xn--a.test##.x\n##.generic");
+    assert_eq!(
+        kinds(&result),
+        [
+            SkipReasonKind::CosmeticDomainsInvalid,
+            SkipReasonKind::CosmeticDomainsInvalid
+        ]
+    );
+    let rules = rules(&result);
+    assert_eq!(rules.len(), 1);
+    assert_eq!(rules[0]["action"]["selector"], ".generic");
+}
+
+#[test]
+fn regex_domain_option_is_skipped() {
+    let result = run("||z.example.test^$domain=/re/|~b.example.test");
+    assert_eq!(kinds(&result), [SkipReasonKind::RegexDomainUnsupported]);
+    assert!(result.blockers.is_empty());
+}
+
+#[test]
+fn regular_copy_of_an_important_rule_is_removed() {
+    let result = run("||y.example.test^\n||y.example.test^$important");
+    assert_eq!(result.stats.duplicates_removed, 1);
+    assert_eq!(result.stats.important_rules, 1);
+    let blocks = rules(&result)
+        .into_iter()
+        .filter(|r| action_type(r) == "block")
+        .count();
+    assert_eq!(blocks, 1);
+}
+
+#[test]
+fn max_rules_outside_safari_limits_is_rejected() {
+    for max in [0, SAFARI_MAX_RULES_PER_BLOCKER + 1] {
+        let err = convert(
+            vec![source("test", "||a.example.test^")],
+            ConvertOptions {
+                max_rules_per_blocker: max,
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(err, CoreError::InvalidMaxRules { value, .. } if value == max));
+    }
 }

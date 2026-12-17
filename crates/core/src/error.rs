@@ -9,6 +9,8 @@ pub enum CoreError {
         "{fixed} rules must appear in every blocker but the limit is {limit} rules per blocker"
     )]
     FixedRulesExceedLimit { fixed: u32, limit: u32 },
+    #[error("max_rules_per_blocker must be between 1 and {max}, got {value}")]
+    InvalidMaxRules { value: u32, max: u32 },
     #[error("cannot serialize rules: {message}")]
     Serialize { message: String },
 }
