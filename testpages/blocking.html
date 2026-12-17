@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Safari Adblock blocking test</title>
+<style>
+  body { font: 14px -apple-system, sans-serif; margin: 24px; }
+  #stage div { width: 120px; height: 24px; margin: 2px; background: #fc8; display: inline-block; }
+  pre { background: #f4f4f4; padding: 12px; }
+</style>
+</head>
+<body>
+<h1>Blocking test</h1>
+<p>Open as <code>/blocking.html?label=on</code> with the content blocker enabled, and as
+<code>?label=control</code> with it disabled. The result is posted to the server and shown below.</p>
+<div id="stage"></div>
+<pre id="summary">running...</pre>
+<script>
+const TIMEOUT_MS = 10000;
+const label = new URLSearchParams(location.search).get("label") || "run";
+
+// A no-cors fetch resolves for any reachable host (whatever the status) and rejects when the
+// content blocker cancels it, so "rejected quickly" means blocked. A timeout is reported
+// separately and never counted as blocked.
+async function probe(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    await fetch(url, { mode: "no-cors", cache: "no-store", signal: controller.signal });
+    return "loaded";
+  } catch (err) {
+    return err.name === "AbortError" ? "timeout" : "blocked";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function selectorToElement(selector) {
+  const el = document.createElement("div");
+  el.textContent = selector;
+  if (selector.startsWith("#")) el.id = selector.slice(1);
+  else el.className = selector.slice(1);
+  return el;
+}
+
+async function run() {
+  const targets = await (await fetch("/targets.json", { cache: "no-store" })).json();
+
+  const stage = document.getElementById("stage");
+  const elements = targets.selectors.map((selector) => {
+    const el = selectorToElement(selector);
+    stage.appendChild(el);
+    return { selector, el };
+  });
+
+  // Canaries are not on any list; if they fail, the machine is offline and the run is void.
+  const canaryUrls = ["https://example.com/", "https://www.iana.org/"];
+  const [canaries, resources] = await Promise.all([
+    Promise.all(canaryUrls.map(probe)),
+    Promise.all(targets.hosts.map(async (host) => ({
+      host,
+      state: await probe(`https://${host}/ad.js?r=${Math.random()}`),
+    }))),
+  ]);
+
+  // Cosmetic rules are applied shortly after load; give them a moment.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const hidden = elements.map(({ selector, el }) => ({
+    selector,
+    hidden: getComputedStyle(el).display === "none",
+  }));
+
+  const count = (list, state) => list.filter((r) => r.state === state).length;
+  const result = {
+    label,
+    time: new Date().toISOString(),
+    userAgent: navigator.userAgent,
+    networkOk: canaries.every((s) => s === "loaded"),
+    resources: {
+      total: resources.length,
+      blocked: count(resources, "blocked"),
+      loaded: count(resources, "loaded"),
+      timeout: count(resources, "timeout"),
+      details: resources,
+    },
+    elements: {
+      total: hidden.length,
+      hidden: hidden.filter((h) => h.hidden).length,
+      details: hidden,
+    },
+  };
+  result.resources.blockedPercent = Math.round((100 * result.resources.blocked) / result.resources.total);
+  result.elements.hiddenPercent = Math.round((100 * result.elements.hidden) / result.elements.total);
+
+  document.getElementById("summary").textContent =
+    `label: ${label}\nnetwork ok: ${result.networkOk}\n` +
+    `resources blocked: ${result.resources.blocked}/${result.resources.total} ` +
+    `(${result.resources.blockedPercent}%), loaded ${result.resources.loaded}, timeout ${result.resources.timeout}\n` +
+    `elements hidden: ${result.elements.hidden}/${result.elements.total} (${result.elements.hiddenPercent}%)`;
+
+  await fetch("/result", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(result),
+  });
+  document.title = `done ${label}`;
+}
+
+run().catch((err) => {
+  document.getElementById("summary").textContent = `error: ${err}`;
+  document.title = "error";
+});
+</script>
+</body>
+</html>
