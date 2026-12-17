@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "XCFramework + Swift smoke test, cổng thoát giai đoạn 2"
-status: pending
+status: completed
 priority: P1
 effort: "1d"
 dependencies: [1]

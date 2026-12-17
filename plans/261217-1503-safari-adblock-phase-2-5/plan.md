@@ -1,7 +1,7 @@
 ---
 title: "Safari Adblock (Rust): giai đoạn 2 đến 5"
 description: "FFI UniFFI + XCFramework, app macOS chặn quảng cáo thật trong Safari, nhiều content blocker, tự cập nhật, allowlist, giao diện SwiftUI, đo và báo cáo hiệu năng. Một lần cook chạy hết."
-status: pending
+status: in-progress
 priority: P1
 effort: 10d
 branch: feature/phase-2-ffi, feature/phase-3-macos-app, feature/phase-4-features, feature/phase-5-measure
@@ -30,9 +30,9 @@ Ngoài scope: giai đoạn 6 (Web Extension WASM, scriptlet, iPhone/iPad, App St
 
 | # | Phase | Giai đoạn | Nhánh | Status |
 |---|-------|-----------|-------|--------|
-| 1 | [Crate ffi + sinh binding Swift](./phase-01-start.md) | 2 | feature/phase-2-ffi | Pending |
-| 2 | [XCFramework + Swift smoke test, cổng thoát giai đoạn 2](./phase-02-xcframework-swift-smoke.md) | 2 | feature/phase-2-ffi | Pending |
-| 3 | [App macOS + 1 content blocker, chặn thật trong Safari](./phase-03-macos-app-one-blocker.md) | 3 | feature/phase-3-macos-app | Pending |
+| 1 | [Crate ffi + sinh binding Swift](./phase-01-start.md) | 2 | feature/phase-2-ffi | Done |
+| 2 | [XCFramework + Swift smoke test, cổng thoát giai đoạn 2](./phase-02-xcframework-swift-smoke.md) | 2 | feature/phase-2-ffi | Done |
+| 3 | [App macOS + 1 content blocker, chặn thật trong Safari](./phase-03-macos-app-one-blocker.md) | 3 | feature/phase-3-macos-app | Done |
 | 4 | [Nhiều content blocker + tự cập nhật](./phase-04-multi-blocker-auto-update.md) | 4 | feature/phase-4-features | Pending |
 | 5 | [Allowlist, nút toolbar, giao diện SwiftUI, cổng thoát giai đoạn 4](./phase-05-allowlist-toolbar-ui.md) | 4 | feature/phase-4-features | Pending |
 | 6 | [Đo, sửa chỗ chậm, báo cáo, cổng thoát giai đoạn 5](./phase-06-measure-report.md) | 5 | feature/phase-5-measure | Pending |

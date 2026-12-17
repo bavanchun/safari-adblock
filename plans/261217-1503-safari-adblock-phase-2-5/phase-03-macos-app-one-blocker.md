@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "App macOS + 1 content blocker, chặn thật trong Safari"
-status: pending
+status: completed
 priority: P1
 effort: "2d"
 dependencies: [2]
