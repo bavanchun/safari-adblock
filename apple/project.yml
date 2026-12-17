@@ -51,6 +51,9 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES
     dependencies:
+      # The Safari content-blocker extension point bootstraps through an AppKit subsystem;
+      # without AppKit linked, Safari never delivers the reload request to the extension.
+      - sdk: Cocoa.framework
       - package: SafariAdblockKit
         product: SafariAdblockShared
   AppTests:
