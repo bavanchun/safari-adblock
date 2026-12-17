@@ -44,7 +44,9 @@ validator cannot catch it. With `css-validation` the same line is rejected as
 | EasyPrivacy | 57,094 | 56,939 | 56,968 | 865 | 0 |
 
 The batch has exactly one more rule than per-line: the trailing `ignore_previous_fp_documents()`.
-Neither list contains `$badfilter` or `$important` filters in this snapshot.
+EasyList has no `$badfilter` or `$important` filters in this snapshot. EasyPrivacy has
+10 `$important` filters and one `$badfilter` rule that disables one other rule. The per-line
+spike output keeps list order, so the comparison above is of counts only.
 Both lists together come to about 136k rules before deduplication, under one blocker's limit.
 
 ## WebKit validator (`scripts/ValidateRules.swift`)
@@ -60,6 +62,9 @@ Both lists together come to about 136k rules before deduplication, under one blo
 | `url-filter` with `{2}` | FAIL: "Invalid or unsupported regular expression" |
 | Malformed JSON | FAIL: "Failed to parse the JSON String" |
 
+Run the negative fixtures with `swift scripts/ValidateRules.swift --expect-fail <file>`, one
+file per call, so a fixture that starts compiling after an OS update is noticed.
+
 The 150,000-rule limit holds for the WebKit compiler on this macOS. Loading through a Safari
 content blocker extension (memory and time limits) is still unverified until stage 3.
 
@@ -73,4 +78,6 @@ use `--retry`; the header and line-count checks remain as a second guard.
 - Keep per-line conversion as the main path; use `into_content_blocking` only as a test oracle.
 - Canonicalise `resource-type` before dedupe and output.
 - Skip `#@#` with `CosmeticExceptionUnsupported`; 339 such filters in the current EasyList.
+- Put `$important` rules in their own group after the exceptions in every blocker (EasyPrivacy
+  has 10), and handle `$badfilter` across sources (EasyPrivacy has one).
 - Keep `css-validation` on.

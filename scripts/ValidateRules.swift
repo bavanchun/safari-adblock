@@ -2,8 +2,9 @@
 // the same compiler Safari uses, and reports rule counts, compile time and errors.
 // A pass means "WebKit-compilable"; loading through a Safari extension is checked later.
 //
-// Usage: swift scripts/ValidateRules.swift <rules.json> [more.json ...]
-// Exit status: 0 when every file compiles, 1 otherwise.
+// Usage: swift scripts/ValidateRules.swift [--expect-fail] <rules.json> [more.json ...]
+// Exit status: 0 when every file compiles (with --expect-fail: when every file is rejected),
+// 1 otherwise, 2 on bad usage, 3 when WebKit does not answer within the timeout.
 
 import Foundation
 import WebKit
@@ -18,10 +19,14 @@ struct Outcome {
 @MainActor
 func compile(path: String) async -> Outcome {
     let url = URL(fileURLWithPath: path)
-    guard let data = try? Data(contentsOf: url),
-          let json = String(data: data, encoding: .utf8)
-    else {
-        return Outcome(path: path, rules: nil, seconds: 0, error: "cannot read file as UTF-8")
+    let data: Data
+    do {
+        data = try Data(contentsOf: url)
+    } catch {
+        return Outcome(path: path, rules: nil, seconds: 0, error: "cannot read file: \(error.localizedDescription)")
+    }
+    guard let json = String(data: data, encoding: .utf8) else {
+        return Outcome(path: path, rules: nil, seconds: 0, error: "file is not valid UTF-8")
     }
     let rules = (try? JSONSerialization.jsonObject(with: data) as? [Any])?.count
 
@@ -54,10 +59,20 @@ func compile(path: String) async -> Outcome {
     return Outcome(path: path, rules: rules, seconds: seconds, error: nil)
 }
 
-let paths = Array(CommandLine.arguments.dropFirst())
-if paths.isEmpty {
-    FileHandle.standardError.write("usage: swift scripts/ValidateRules.swift <rules.json> [...]\n".data(using: .utf8)!)
+var arguments = Array(CommandLine.arguments.dropFirst())
+let expectFail = arguments.first == "--expect-fail"
+if expectFail { arguments.removeFirst() }
+let paths = arguments
+if paths.isEmpty || paths.contains(where: { $0.hasPrefix("--") }) {
+    FileHandle.standardError.write("usage: swift scripts/ValidateRules.swift [--expect-fail] <rules.json> [...]\n".data(using: .utf8)!)
     exit(2)
+}
+
+// WebKit compiles through an XPC service; if it never answers, fail instead of hanging.
+let timeoutSeconds = 600.0
+DispatchQueue.main.asyncAfter(deadline: .now() + timeoutSeconds) {
+    print("TIMEOUT: WebKit did not finish within \(Int(timeoutSeconds)) s")
+    exit(3)
 }
 
 let os = ProcessInfo.processInfo.operatingSystemVersionString
@@ -65,6 +80,7 @@ print("macOS \(os)")
 
 Task { @MainActor in
     var failed = 0
+    var compiled = 0
     for path in paths {
         let o = await compile(path: path)
         let count = o.rules.map(String.init) ?? "?"
@@ -72,8 +88,12 @@ Task { @MainActor in
             failed += 1
             print("FAIL \(o.path): \(count) rules, \(String(format: "%.3f", o.seconds)) s: \(error)")
         } else {
+            compiled += 1
             print("OK   \(o.path): \(count) rules, \(String(format: "%.3f", o.seconds)) s")
         }
+    }
+    if expectFail {
+        exit(compiled == 0 ? 0 : 1)
     }
     exit(failed == 0 ? 0 : 1)
 }

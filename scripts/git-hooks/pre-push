@@ -1,13 +1,32 @@
 #!/usr/bin/env bash
-# Blocks a push when gitleaks finds a secret in the commits being pushed.
+# Runs before every push:
+# - refuses to push filter list content (lists/ may only hold .gitkeep and SHA256SUMS);
+# - blocks the push when gitleaks finds a secret in the commits being pushed.
 set -euo pipefail
 zero=0000000000000000000000000000000000000000
+
 while read -r _local_ref local_sha _remote_ref remote_sha; do
-  [[ "$local_sha" == "$zero" ]] && continue
-  if [[ "$remote_sha" == "$zero" ]]; then
-    range="$local_sha"
+  [[ "$local_sha" == "$zero" ]] && continue # branch deletion
+
+  # Only the commits the remote does not have yet. When the remote commit is unknown here
+  # (new branch, or the remote moved without a fetch), compare with every remote-tracking ref
+  # instead; a range naming a missing commit would make gitleaks scan nothing and pass.
+  if [[ "$remote_sha" != "$zero" ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    rev_args=("$remote_sha..$local_sha")
   else
-    range="$remote_sha..$local_sha"
+    rev_args=("$local_sha" --not --remotes)
   fi
-  gitleaks git --redact --no-banner --log-opts="$range"
+
+  commits="$(git rev-list "${rev_args[@]}")"
+  [[ -z "$commits" ]] && continue
+
+  bad_paths="$(git diff-tree --no-commit-id --name-only -r --stdin <<<"$commits" |
+    grep '^lists/' | grep -vE '^lists/(\.gitkeep|SHA256SUMS)$' || true)"
+  if [[ -n "$bad_paths" ]]; then
+    echo "pre-push: filter list content must not be pushed:" >&2
+    echo "$bad_paths" | sort -u >&2
+    exit 1
+  fi
+
+  gitleaks git --redact --no-banner --log-opts="${rev_args[*]}"
 done

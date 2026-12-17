@@ -10,3 +10,11 @@
 .DS_Store
 /plans/reports/
 /plans/journals/
+xcuserdata/
+DerivedData/
+*.xcarchive
+*.p12
+*.pem
+*.cer
+*.mobileprovision
+*.provisionprofile

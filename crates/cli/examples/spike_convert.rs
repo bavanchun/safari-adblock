@@ -126,10 +126,10 @@ fn main() {
     let path = args
         .first()
         .expect("usage: spike_convert <list> [N] [--emit batch|per-line]");
-    let limit = args
-        .get(1)
-        .and_then(|n| n.parse::<usize>().ok())
-        .unwrap_or(usize::MAX);
+    let limit = match args.get(1).filter(|a| !a.starts_with("--")) {
+        Some(n) => n.parse::<usize>().expect("N must be a positive integer"),
+        None => usize::MAX,
+    };
     let emit_per_line = args
         .windows(2)
         .any(|w| w[0] == "--emit" && w[1] == "per-line");
@@ -176,6 +176,10 @@ fn main() {
     }
 
     let rules = if emit_per_line {
+        eprintln!(
+            "warning: per-line output keeps list order, so exceptions do not follow the rules \
+             they cancel and there is no first-party trailer; use it for counts, not in Safari"
+        );
         &per.rules
     } else {
         match &batch {
